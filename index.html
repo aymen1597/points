@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>بطولة Free Fire - حاسبة النقاط</title>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; background: #f4f4f9; }
+    h1 { text-align: center; }
+    #output { margin-top: 20px; white-space: pre-wrap; }
+    table { border-collapse: collapse; width: 100%; margin-top: 20px; background: #fff; }
+    th, td { border: 1px solid #ccc; padding: 8px; text-align: center; }
+    th { background: #333; color: #fff; }
+    .highlight { background: #d4f7d4; }
+  </style>
+</head>
+<body>
+  <h1>📊 حاسبة النقاط - Free Fire</h1>
+  <input type="file" id="file-input" multiple>
+  <button onclick="processImages()">إبدأ التحليل</button>
+
+  <div id="status"></div>
+  <div id="results"></div>
+
+<script>
+const placementPoints = [12,9,8,7,6,5,4,3,2,1,0,0]; // المراكز 1-12
+
+async function processImages() {
+  const files = document.getElementById('file-input').files;
+  if (!files.length) {
+    alert("حمّل صور النتائج أولاً!");
+    return;
+  }
+
+  document.getElementById('status').innerText = "⏳ جاري قراءة الصور...";
+  let allTeams = {};
+
+  for (let file of files) {
+    const { data: { text } } = await Tesseract.recognize(file, 'eng');
+    let lines = text.split("\n").map(l => l.trim()).filter(l => l);
+
+    // نفترض أن كل خط فيه: TEAM ... KILLS ...
+    let place = 1;
+    for (let ln of lines) {
+      let match = ln.match(/([A-Za-z0-9._-]+)/); // اسم الفريق
+      let kills = ln.match(/(\d+)/g); // الأرقام
+      if (!match || !kills) continue;
+
+      let team = match[1];
+      let killsNum = parseInt(kills[kills.length-1]); // آخر رقم نعتبره الكيلات
+      let points = placementPoints[place-1] + killsNum;
+
+      if (!allTeams[team]) {
+        allTeams[team] = { team, kills: 0, points: 0, booyah: 0 };
+      }
+
+      allTeams[team].kills += killsNum;
+      allTeams[team].points += points;
+      if (place === 1) allTeams[team].booyah += 1;
+
+      place++;
+    }
+  }
+
+  // تحويل لآري و ترتيب
+  let teamsArr = Object.values(allTeams).sort((a,b) => b.points - a.points);
+
+  // عرض الجدول
+  let html = `<table>
+    <tr><th>POS</th><th>TEAM</th><th>KILLS</th><th>POINTS</th><th>BOOYAH</th></tr>`;
+  teamsArr.forEach((t, i) => {
+    html += `<tr class="${i===0?'highlight':''}">
+      <td>${i+1}</td>
+      <td>${t.team}</td>
+      <td>${t.kills}</td>
+      <td>${t.points}</td>
+      <td>${t.booyah}</td>
+    </tr>`;
+  });
+  html += `</table>`;
+  document.getElementById('status').innerText = "✅ الحساب جاهز!";
+  document.getElementById('results').innerHTML = html;
+}
+</script>
+</body>
+</html>
