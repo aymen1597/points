@@ -1,54 +1,66 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ar">
 <head>
   <meta charset="UTF-8">
-  <title>بطولة Free Fire - حاسبة النقاط</title>
+  <title>📊 حاسبة النقاط - Free Fire</title>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <style>
-    body { font-family: Arial, sans-serif; padding: 20px; background: #f4f4f9; }
-    h1 { text-align: center; }
-    #output { margin-top: 20px; white-space: pre-wrap; }
-    table { border-collapse: collapse; width: 100%; margin-top: 20px; background: #fff; }
+    body { font-family: Tahoma, Arial; background: #f9fafc; margin: 0; padding: 20px; }
+    h1 { text-align: center; color: #333; }
+    .container { max-width: 800px; margin: auto; text-align: center; }
+    input, button { padding: 10px; margin: 10px; font-size: 16px; }
+    button { background: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer; }
+    button:hover { background: #0056b3; }
+    #status { margin-top: 15px; font-weight: bold; color: #444; }
+    progress { width: 100%; margin-top: 10px; height: 20px; }
+    table { border-collapse: collapse; width: 100%; margin-top: 20px; background: #fff; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
     th, td { border: 1px solid #ccc; padding: 8px; text-align: center; }
     th { background: #333; color: #fff; }
     .highlight { background: #d4f7d4; }
   </style>
 </head>
 <body>
-  <h1>📊 حاسبة النقاط - Free Fire</h1>
-  <input type="file" id="file-input" multiple>
-  <button onclick="processImages()">إبدأ التحليل</button>
-
-  <div id="status"></div>
-  <div id="results"></div>
+  <div class="container">
+    <h1>📊 حاسبة النقاط - Free Fire</h1>
+    <input type="file" id="file-input" multiple>
+    <button onclick="processImages()">ابدأ التحليل</button>
+    <div id="status">⚡ جاهز للبدء</div>
+    <progress id="progress" value="0" max="100" style="display:none;"></progress>
+    <div id="results"></div>
+  </div>
 
 <script>
-const placementPoints = [12,9,8,7,6,5,4,3,2,1,0,0]; // المراكز 1-12
+const placementPoints = [12,9,8,7,6,5,4,3,2,1,0,0]; // نقاط المراتب
+let startTime;
 
 async function processImages() {
   const files = document.getElementById('file-input').files;
   if (!files.length) {
-    alert("حمّل صور النتائج أولاً!");
+    alert("⚠️ حمّل صور النتائج أولاً!");
     return;
   }
 
   document.getElementById('status').innerText = "⏳ جاري قراءة الصور...";
+  document.getElementById('progress').style.display = "block";
+  document.getElementById('progress').value = 0;
+  startTime = new Date();
+
   let allTeams = {};
+  let processed = 0;
 
   for (let file of files) {
     const { data: { text } } = await Tesseract.recognize(file, 'eng');
     let lines = text.split("\n").map(l => l.trim()).filter(l => l);
 
-    // نفترض أن كل خط فيه: TEAM ... KILLS ...
     let place = 1;
     for (let ln of lines) {
-      let match = ln.match(/([A-Za-z0-9._-]+)/); // اسم الفريق
-      let kills = ln.match(/(\d+)/g); // الأرقام
+      let match = ln.match(/([A-Za-z0-9._-]+)/);
+      let kills = ln.match(/(\d+)/g);
       if (!match || !kills) continue;
 
       let team = match[1];
-      let killsNum = parseInt(kills[kills.length-1]); // آخر رقم نعتبره الكيلات
-      let points = placementPoints[place-1] + killsNum;
+      let killsNum = parseInt(kills[kills.length-1]);
+      let points = (placementPoints[place-1] || 0) + killsNum;
 
       if (!allTeams[team]) {
         allTeams[team] = { team, kills: 0, points: 0, booyah: 0 };
@@ -60,13 +72,18 @@ async function processImages() {
 
       place++;
     }
+
+    processed++;
+    document.getElementById('progress').value = (processed / files.length) * 100;
   }
 
-  // تحويل لآري و ترتيب
+  let duration = ((new Date() - startTime) / 1000).toFixed(1);
+
+  // ترتيب النتائج
   let teamsArr = Object.values(allTeams).sort((a,b) => b.points - a.points);
 
-  // عرض الجدول
-  let html = `<table>
+  let html = `<p>✅ تم الحساب في <b>${duration} ثانية</b></p>`;
+  html += `<table>
     <tr><th>POS</th><th>TEAM</th><th>KILLS</th><th>POINTS</th><th>BOOYAH</th></tr>`;
   teamsArr.forEach((t, i) => {
     html += `<tr class="${i===0?'highlight':''}">
@@ -78,7 +95,8 @@ async function processImages() {
     </tr>`;
   });
   html += `</table>`;
-  document.getElementById('status').innerText = "✅ الحساب جاهز!";
+
+  document.getElementById('status').innerText = "🎉 التحليل اكتمل!";
   document.getElementById('results').innerHTML = html;
 }
 </script>
