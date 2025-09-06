@@ -7,7 +7,7 @@
   <style>
     body { font-family: Tahoma, Arial; background: #f9fafc; margin: 0; padding: 20px; }
     h1 { text-align: center; color: #333; }
-    .container { max-width: 800px; margin: auto; text-align: center; }
+    .container { max-width: 900px; margin: auto; text-align: center; }
     input, button { padding: 10px; margin: 10px; font-size: 16px; }
     button { background: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer; }
     button:hover { background: #0056b3; }
@@ -49,26 +49,33 @@ async function processImages() {
   let processed = 0;
 
   for (let file of files) {
-    const { data: { text } } = await Tesseract.recognize(file, 'eng');
+    const { data: { text } } = await Tesseract.recognize(file, 'eng+ara'); // قراءة عربي + إنجليزي
     let lines = text.split("\n").map(l => l.trim()).filter(l => l);
 
     let place = 1;
     for (let ln of lines) {
-      let match = ln.match(/([A-Za-z0-9._-]+)/);
-      let kills = ln.match(/(\d+)/g);
-      if (!match || !kills) continue;
+      // نعتبر أول كلمة = تاق اللاعب
+      let parts = ln.split(" ").filter(x => x);
+      if (parts.length < 2) continue;
 
-      let team = match[1];
-      let killsNum = parseInt(kills[kills.length-1]);
+      let tag = parts[0]; // ✅ التاق كإسم الفريق
+      let nums = ln.match(/(\d+)/g);
+
+      if (!nums) continue;
+      let killsNum = parseInt(nums[nums.length-1]);
+
+      // ✅ فلترة kills غير منطقية
+      if (killsNum > 30) killsNum = 0;
+
       let points = (placementPoints[place-1] || 0) + killsNum;
 
-      if (!allTeams[team]) {
-        allTeams[team] = { team, kills: 0, points: 0, booyah: 0 };
+      if (!allTeams[tag]) {
+        allTeams[tag] = { team: tag, kills: 0, points: 0, booyah: 0 };
       }
 
-      allTeams[team].kills += killsNum;
-      allTeams[team].points += points;
-      if (place === 1) allTeams[team].booyah += 1;
+      allTeams[tag].kills += killsNum;
+      allTeams[tag].points += points;
+      if (place === 1) allTeams[tag].booyah += 1;
 
       place++;
     }
@@ -84,7 +91,7 @@ async function processImages() {
 
   let html = `<p>✅ تم الحساب في <b>${duration} ثانية</b></p>`;
   html += `<table>
-    <tr><th>POS</th><th>TEAM</th><th>KILLS</th><th>POINTS</th><th>BOOYAH</th></tr>`;
+    <tr><th>POS</th><th>TEAM (TAG)</th><th>KILLS</th><th>POINTS</th><th>BOOYAH</th></tr>`;
   teamsArr.forEach((t, i) => {
     html += `<tr class="${i===0?'highlight':''}">
       <td>${i+1}</td>
