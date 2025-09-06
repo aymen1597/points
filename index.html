@@ -8,6 +8,7 @@
     body { font-family: Tahoma, Arial; background: #f9fafc; margin: 0; padding: 20px; }
     h1 { text-align: center; color: #333; }
     .container { max-width: 900px; margin: auto; text-align: center; }
+    textarea { width: 100%; height: 120px; margin: 10px 0; padding: 10px; font-size: 14px; }
     input, button { padding: 10px; margin: 10px; font-size: 16px; }
     button { background: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer; }
     button:hover { background: #0056b3; }
@@ -22,6 +23,10 @@
 <body>
   <div class="container">
     <h1>📊 حاسبة النقاط - Free Fire</h1>
+    
+    <h3>📋 ضع قائمة الفرق (كل اسم في سطر):</h3>
+    <textarea id="team-list" placeholder="مثال:\nCLEAR\nSTARS\nMIRACLES\n..."></textarea>
+
     <input type="file" id="file-input" multiple>
     <button onclick="processImages()">ابدأ التحليل</button>
     <div id="status">⚡ جاهز للبدء</div>
@@ -30,13 +35,21 @@
   </div>
 
 <script>
-const placementPoints = [12,9,8,7,6,5,4,3,2,1,0,0]; // نقاط المراتب
+const placementPoints = [12,9,8,7,6,5,4,3,2,1,0,0]; 
 let startTime;
 
 async function processImages() {
   const files = document.getElementById('file-input').files;
   if (!files.length) {
     alert("⚠️ حمّل صور النتائج أولاً!");
+    return;
+  }
+
+  // ✅ جلب قائمة الفرق من الخانة
+  let teamList = document.getElementById("team-list").value
+                  .split("\n").map(t => t.trim().toUpperCase()).filter(t => t);
+  if (teamList.length === 0) {
+    alert("⚠️ ضع قائمة الفرق أولاً!");
     return;
   }
 
@@ -49,22 +62,21 @@ async function processImages() {
   let processed = 0;
 
   for (let file of files) {
-    const { data: { text } } = await Tesseract.recognize(file, 'eng+ara'); // قراءة عربي + إنجليزي
+    const { data: { text } } = await Tesseract.recognize(file, 'eng+ara');
     let lines = text.split("\n").map(l => l.trim()).filter(l => l);
 
     let place = 1;
     for (let ln of lines) {
-      // نعتبر أول كلمة = تاق اللاعب
       let parts = ln.split(" ").filter(x => x);
       if (parts.length < 2) continue;
 
-      let tag = parts[0]; // ✅ التاق كإسم الفريق
-      let nums = ln.match(/(\d+)/g);
+      let tag = parts[0].toUpperCase();
+      if (!teamList.includes(tag)) continue; // ✅ فقط الفرق من القائمة
 
+      let nums = ln.match(/(\d+)/g);
       if (!nums) continue;
       let killsNum = parseInt(nums[nums.length-1]);
 
-      // ✅ فلترة kills غير منطقية
       if (killsNum > 30) killsNum = 0;
 
       let points = (placementPoints[place-1] || 0) + killsNum;
@@ -86,7 +98,6 @@ async function processImages() {
 
   let duration = ((new Date() - startTime) / 1000).toFixed(1);
 
-  // ترتيب النتائج
   let teamsArr = Object.values(allTeams).sort((a,b) => b.points - a.points);
 
   let html = `<p>✅ تم الحساب في <b>${duration} ثانية</b></p>`;
